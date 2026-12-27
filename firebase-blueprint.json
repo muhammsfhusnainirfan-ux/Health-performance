@@ -1,0 +1,78 @@
+{
+  "entities": {
+    "Routine": {
+      "title": "Routine",
+      "description": "A recurring time-blocked daily routine owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Short routine title (1-120 chars)." },
+        "category": { "type": "string", "enum": ["WORK", "HEALTH", "LEARNING", "PERSONAL"] },
+        "startMinute": { "type": "integer", "description": "Start minute of day (0-1425)." },
+        "endMinute": { "type": "integer", "description": "End minute of day (15-1440)." },
+        "daysOfWeekCsv": { "type": "string", "description": "Comma-separated ISO weekday numbers (1-7)." },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "notes": { "type": "string", "description": "Optional notes up to 500 chars." },
+        "reminderEnabled": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "presetId": { "type": "string", "description": "Optional source preset document ID." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "title", "category", "startMinute", "endMinute", "daysOfWeekCsv", "priority", "reminderEnabled", "active", "createdAt", "updatedAt"]
+    },
+    "RoutineLog": {
+      "title": "RoutineLog",
+      "description": "Per-day check-in log for a scheduled routine block.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "routineId": { "type": "string" },
+        "routineTitle": { "type": "string" },
+        "category": { "type": "string", "enum": ["WORK", "HEALTH", "LEARNING", "PERSONAL"] },
+        "dateIso": { "type": "string", "description": "Date in YYYY-MM-DD format." },
+        "scheduledStartMinute": { "type": "integer" },
+        "scheduledEndMinute": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "ON_TIME", "DELAYED", "PARTIAL", "SKIPPED"] },
+        "partialPercent": { "type": "integer" },
+        "actualMinutes": { "type": "integer" },
+        "skipReason": { "type": "string", "enum": ["LOW_ENERGY", "DISTRACTION", "OVERFLOW", "MEETING", "UNWELL", "OTHER"] },
+        "note": { "type": "string" },
+        "completedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "routineId", "routineTitle", "category", "dateIso", "scheduledStartMinute", "scheduledEndMinute", "status", "partialPercent", "actualMinutes", "createdAt", "updatedAt"]
+    },
+    "RoutinePreset": {
+      "title": "RoutinePreset",
+      "description": "Reusable routine template preset (e.g., Weekday, Exam/Sprint, Recovery Day).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "iconKey": { "type": "string" },
+        "blocksJson": { "type": "string" },
+        "activePreset": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "name", "description", "iconKey", "blocksJson", "activePreset", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/routines/{routineId}": {
+      "schema": { "$ref": "#/entities/Routine" },
+      "description": "User-owned routine blocks backed up from local SQLite."
+    },
+    "/users/{userId}/logs/{logId}": {
+      "schema": { "$ref": "#/entities/RoutineLog" },
+      "description": "User-owned daily routine check-in logs."
+    },
+    "/users/{userId}/presets/{presetId}": {
+      "schema": { "$ref": "#/entities/RoutinePreset" },
+      "description": "User-owned reusable routine presets."
+    }
+  }
+}

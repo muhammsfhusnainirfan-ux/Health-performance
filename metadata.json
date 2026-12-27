@@ -1,0 +1,6 @@
+{
+  "name": "RoutinePulse",
+  "description": "Offline-first daily routine and performance tracker with hourly time-blocking, focus timer, presets, analytics, reminders, CSV/JSON export, and optional cloud backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

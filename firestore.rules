@@ -1,0 +1,147 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCategory(value) {
+      return value in ['WORK', 'HEALTH', 'LEARNING', 'PERSONAL'];
+    }
+
+    function isValidPriority(value) {
+      return value in ['LOW', 'MEDIUM', 'HIGH'];
+    }
+
+    function isValidStatus(value) {
+      return value in ['PENDING', 'ON_TIME', 'DELAYED', 'PARTIAL', 'SKIPPED'];
+    }
+
+    function isValidSkipReason(value) {
+      return value in ['LOW_ENERGY', 'DISTRACTION', 'OVERFLOW', 'MEETING', 'UNWELL', 'OTHER'];
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidRoutine(data, userId) {
+      return data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        isValidCategory(data.category) &&
+        data.startMinute is int && data.startMinute >= 0 && data.startMinute <= 1425 &&
+        data.endMinute is int && data.endMinute >= 15 && data.endMinute <= 1440 &&
+        data.endMinute > data.startMinute &&
+        data.daysOfWeekCsv is string && data.daysOfWeekCsv.size() <= 32 &&
+        isValidPriority(data.priority) &&
+        data.reminderEnabled is bool &&
+        data.active is bool &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        (!('presetId' in data) || (data.presetId is string && data.presetId.size() <= 128)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRoutineLog(data, userId) {
+      return data.userId == userId &&
+        data.routineId is string && data.routineId.size() >= 1 && data.routineId.size() <= 128 &&
+        data.routineTitle is string && data.routineTitle.size() >= 1 && data.routineTitle.size() <= 120 &&
+        isValidCategory(data.category) &&
+        data.dateIso is string && data.dateIso.size() == 10 && data.dateIso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.scheduledStartMinute is int && data.scheduledStartMinute >= 0 && data.scheduledStartMinute <= 1425 &&
+        data.scheduledEndMinute is int && data.scheduledEndMinute >= 15 && data.scheduledEndMinute <= 1440 &&
+        data.scheduledEndMinute > data.scheduledStartMinute &&
+        isValidStatus(data.status) &&
+        data.partialPercent is int && data.partialPercent >= 0 && data.partialPercent <= 100 &&
+        data.actualMinutes is int && data.actualMinutes >= 0 && data.actualMinutes <= 1440 &&
+        (!('skipReason' in data) || isValidSkipReason(data.skipReason)) &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 500)) &&
+        (!('completedAtMillis' in data) || (data.completedAtMillis is int && data.completedAtMillis >= 0)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRoutinePreset(data, userId) {
+      return data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.description is string && data.description.size() <= 300 &&
+        data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 32 &&
+        data.blocksJson is string && data.blocksJson.size() <= 16000 &&
+        data.activePreset is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId}/routines/{routineId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(routineId);
+      allow create: if isOwner(userId) &&
+        isValidId(routineId) &&
+        incoming().keys().hasAll(['userId', 'title', 'category', 'startMinute', 'endMinute', 'daysOfWeekCsv', 'priority', 'reminderEnabled', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'title', 'category', 'startMinute', 'endMinute', 'daysOfWeekCsv', 'priority', 'notes', 'reminderEnabled', 'active', 'presetId', 'createdAt', 'updatedAt']) &&
+        isValidRoutine(incoming(), userId);
+      allow update: if isOwner(userId) &&
+        isValidId(routineId) &&
+        isValidRoutine(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'startMinute', 'endMinute', 'daysOfWeekCsv', 'priority', 'notes', 'reminderEnabled', 'active', 'presetId', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(routineId);
+    }
+
+    match /users/{userId}/logs/{logId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(logId);
+      allow create: if isOwner(userId) &&
+        isValidId(logId) &&
+        incoming().keys().hasAll(['userId', 'routineId', 'routineTitle', 'category', 'dateIso', 'scheduledStartMinute', 'scheduledEndMinute', 'status', 'partialPercent', 'actualMinutes', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'routineId', 'routineTitle', 'category', 'dateIso', 'scheduledStartMinute', 'scheduledEndMinute', 'status', 'partialPercent', 'actualMinutes', 'skipReason', 'note', 'completedAtMillis', 'createdAt', 'updatedAt']) &&
+        isValidRoutineLog(incoming(), userId);
+      allow update: if isOwner(userId) &&
+        isValidId(logId) &&
+        isValidRoutineLog(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['routineId', 'routineTitle', 'category', 'dateIso', 'scheduledStartMinute', 'scheduledEndMinute', 'status', 'partialPercent', 'actualMinutes', 'skipReason', 'note', 'completedAtMillis', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(logId);
+    }
+
+    match /users/{userId}/presets/{presetId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(presetId);
+      allow create: if isOwner(userId) &&
+        isValidId(presetId) &&
+        incoming().keys().hasAll(['userId', 'name', 'description', 'iconKey', 'blocksJson', 'activePreset', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'name', 'description', 'iconKey', 'blocksJson', 'activePreset', 'createdAt', 'updatedAt']) &&
+        isValidRoutinePreset(incoming(), userId);
+      allow update: if isOwner(userId) &&
+        isValidId(presetId) &&
+        isValidRoutinePreset(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'iconKey', 'blocksJson', 'activePreset', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(presetId);
+    }
+  }
+}

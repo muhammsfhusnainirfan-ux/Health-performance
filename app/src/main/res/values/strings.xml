@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">RoutinePulse</string>
+    <string name="nav_today">Today</string>
+    <string name="nav_routines">Routines</string>
+    <string name="nav_analytics">Analytics</string>
+    <string name="nav_settings">Settings</string>
+    <string name="notification_channel_name">Routine Reminders</string>
+    <string name="notification_channel_description">Actionable reminders when your scheduled routine blocks begin</string>
+    <string name="action_done">Done</string>
+    <string name="action_snooze_15">Snooze +15m</string>
+    <string name="action_skip">Skip</string>
+</resources>
